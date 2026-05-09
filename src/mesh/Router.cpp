@@ -11,6 +11,9 @@
 #include "mesh-pb-constants.h"
 #include "meshUtils.h"
 #include "modules/RoutingModule.h"
+#if !MESHTASTIC_EXCLUDE_PERDOLINQUE
+#include "modules/PerdolinqueModule.h"
+#endif
 #if HAS_TRAFFIC_MANAGEMENT
 #include "modules/TrafficManagementModule.h"
 #endif
@@ -315,6 +318,15 @@ ErrorCode Router::send(meshtastic_MeshPacket *p)
         packetPool.release(p);
         return meshtastic_Routing_Error_BAD_REQUEST;
     } // should have already been handled by sendLocal
+
+#if !MESHTASTIC_EXCLUDE_PERDOLINQUE
+    // Perdolinque: drop outbound LoRa transmission entirely while tx_off is active.
+    if (PerdolinqueModule::isTxDisabled()) {
+        LOG_INFO("Perdolinque: TX disabled, dropping outbound packet id=0x%x", p->id);
+        packetPool.release(p);
+        return ERRNO_DISABLED;
+    }
+#endif
 
     // Abort sending if we are violating the duty cycle
     if (!config.lora.override_duty_cycle && myRegion->dutyCycle < 100) {

@@ -6,6 +6,9 @@
 #include "graphics/SharedUIDisplay.h"
 #include "mesh/Router.h"
 #include "meshUtils.h"
+#if !MESHTASTIC_EXCLUDE_PERDOLINQUE
+#include "modules/PerdolinqueModule.h"
+#endif
 #include <vector>
 
 extern graphics::Screen *screen;
@@ -460,6 +463,15 @@ void TraceRouteModule::printRoute(meshtastic_RouteDiscovery *r, uint32_t origin,
 meshtastic_MeshPacket *TraceRouteModule::allocReply()
 {
     assert(currentRequest);
+
+#if !MESHTASTIC_EXCLUDE_PERDOLINQUE
+    // Perdolinque: optionally suppress traceroute responses on user request.
+    if (PerdolinqueModule::isTraceResponseDisabled()) {
+        LOG_INFO("Perdolinque: traceroute responses disabled, ignoring request");
+        ignoreRequest = true;
+        return NULL;
+    }
+#endif
 
     // Ignore multi-hop broadcast requests
     if (isBroadcast(currentRequest->to) && currentRequest->hop_limit < currentRequest->hop_start) {
